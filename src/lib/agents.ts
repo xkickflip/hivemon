@@ -8,6 +8,7 @@
  */
 import type { EventRecord, MetricPoint } from './otlp.js';
 import type { ColorSlot } from './theme.js';
+import type { Project } from './project.js';
 
 export type AgentKind = 'claude' | 'opencode' | 'docent';
 export type AgentState = 'working' | 'blocked' | 'idle' | 'done';
@@ -22,8 +23,11 @@ export interface AgentSession {
   tokens: number;
   /** total cost in USD, from metric deltas */
   cost: number;
-  /** repo/project directory, when reported */
+  /** working directory: the process cwd for discovered rows, the `cwd`
+   *  resource attribute for telemetry rows (null when neither is known) */
   cwd: string | null;
+  /** repo + branch the agent works in, resolved from cwd (or reported) */
+  project?: Project | null;
   /** first telemetry seen (ms) */
   startedAt: number;
   /** last event or metric seen (ms) */
@@ -150,7 +154,12 @@ function ensure(
       state: 'working',
       tokens: 0,
       cost: 0,
-      cwd: attrs['vcs.repository.name'] ?? attrs['cwd'] ?? null,
+      cwd: attrs['cwd'] ?? null,
+      // OTEL_RESOURCE_ATTRIBUTES may name the repo outright; a cwd gets
+      // resolved from the .git files by the scan instead
+      project: attrs['vcs.repository.name']
+        ? { repo: attrs['vcs.repository.name'], branch: attrs['vcs.ref.head.name'] ?? null }
+        : null,
       startedAt: nowMs,
       lastActivityAt: nowMs,
       lastEvent: null,
@@ -314,6 +323,25 @@ export function sessionHive(sessions: Map<string, AgentSession>): AgentHiveCell[
       slot: s.state === 'working' ? KIND_SLOT[s.kind] : s.state === 'blocked' ? 'warn' : 'muted',
     };
   });
+}
+
+/** Column widths for the Agents tile rows. glyph(2) + kind(8) + id(9) +
+ *  state(8) + tokens(7) plus separators take 36 of the inner width; MODEL,
+ *  REPO and BRANCH share the rest. MODEL is short and stays 12 while the
+ *  others show. REPO is sized to the longest repo on screen (`repoLen`,
+ *  4–16). BRANCH takes what's left, up to 30. As the tile narrows BRANCH
+ *  shrinks, then hides; then REPO hides and MODEL gets the room back. */
+export const BRANCH_MIN_W = 8;
+export const REPO_MIN_W = 6;
+export function agentColumns(inner: number, repoLen: number): { modelW: number; repoW: number; branchW: number } {
+  const avail = inner - 36;
+  const modelW = 12;
+  const rest = avail - modelW - 1; // room for REPO (+ BRANCH), with their separators
+  const repoW = Math.max(4, Math.min(16, repoLen));
+  const branchW = Math.min(30, rest - repoW - 2);
+  if (branchW >= BRANCH_MIN_W) return { modelW, repoW, branchW };
+  if (rest - 1 >= REPO_MIN_W) return { modelW, repoW: Math.min(repoW, rest - 1), branchW: 0 };
+  return { modelW: Math.max(6, Math.min(32, avail)), repoW: 0, branchW: 0 };
 }
 
 /** Compact token count: 1234 → 1.2k, 2_500_000 → 2.5M */

@@ -2,9 +2,10 @@ import React from 'react';
 import { Text } from 'ink';
 import { Tile } from './Tile.js';
 import {
-  KIND_SLOT, STATE_GLYPH, STATE_SLOT, agentsRollup, fmtTokens, scrollStart, shortId, shortModel, telemetryHint,
+  KIND_SLOT, STATE_GLYPH, STATE_SLOT, agentColumns, agentsRollup, fmtTokens, scrollStart, shortId, shortModel, telemetryHint,
   type AgentSession,
 } from '../lib/agents.js';
+import { fit } from '../lib/project.js';
 import { COLOR_THEME, resolveColor, type Theme } from '../lib/theme.js';
 
 interface Props {
@@ -63,10 +64,15 @@ export function AgentsTile({ width, height, sessions, port, error = null, select
   // no separate session hive: each row already leads with its own hexagon
   // marker (filled working, hollow idle), so the rows themselves are the
   // hive — a second row of lone hexagons above them just duplicated it
-  // glyph(2) + kind(8) + id(9) + state(8) + tokens(7) fixed; model gets the
-  // rest, capped (cost column removed — claude transcripts rarely record it)
-  const modelW = Math.max(6, Math.min(32, inner - 36));
-  const header = '  ' + 'AGENT'.padEnd(8) + ' ' + 'SESSION'.padEnd(9) + 'MODEL'.padEnd(modelW) + ' ' + 'STATE'.padEnd(8) + 'TOKENS'.padStart(7);
+  // glyph(2) + kind(8) + id(9) + state(8) + tokens(7) fixed; REPO, BRANCH
+  // and MODEL share the rest. REPO fits the longest repo on screen so the
+  // branches line up; BRANCH collapses first, then REPO.
+  const repoLen = Math.max(0, ...rows.map((s) => s.project?.repo.length ?? 1));
+  const { modelW, repoW, branchW } = agentColumns(inner, repoLen);
+  const header = '  ' + 'AGENT'.padEnd(8) + ' ' + 'SESSION'.padEnd(9)
+    + (repoW ? 'REPO'.padEnd(repoW) + ' ' : '')
+    + (branchW ? 'BRANCH'.padEnd(branchW) + ' ' : '')
+    + 'MODEL'.padEnd(modelW) + ' ' + 'STATE'.padEnd(8) + 'TOKENS'.padStart(7);
 
   return (
     <Tile title={title} id="agents" num={num} theme={theme} width={width} height={height} selected={selected}>
@@ -81,6 +87,8 @@ export function AgentsTile({ width, height, sessions, port, error = null, select
           <Text color={resolveColor(theme, s.state === 'working' ? KIND_SLOT[s.kind] : STATE_SLOT[s.state])}>{STATE_GLYPH[s.state]}</Text>{' '}
           <Text color={resolveColor(theme, KIND_SLOT[s.kind])}>{s.kind.padEnd(8)}</Text>{' '}
           {shortId(s.id).padEnd(9)}
+          {repoW ? fit(s.project?.repo ?? '—', repoW).padEnd(repoW) + ' ' : ''}
+          {branchW ? fit(s.project?.branch ?? '—', branchW).padEnd(branchW) + ' ' : ''}
             {model.padEnd(modelW)}{' '}
           <Text color={resolveColor(theme, STATE_SLOT[s.state])}>{s.state.padEnd(8)}</Text>
           {fmtTokens(s.tokens).padStart(7)}

@@ -198,9 +198,11 @@ export interface TranscriptCacheEntry {
 export async function fetchClaudeSnapshot(
   pid: number,
   cache: Map<number, TranscriptCacheEntry>,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  /** already looked up by the caller; saves a second lsof */
+  knownCwd?: string | null
 ): Promise<ClaudeSnapshot | null> {
-  const cwd = await processCwd(pid);
+  const cwd = knownCwd ?? await processCwd(pid);
   if (!cwd) return null;
   const file = await findTranscript(cwd);
   if (!file) return null;

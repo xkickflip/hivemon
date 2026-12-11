@@ -6,8 +6,9 @@ import {
 } from '../lib/agents.js';
 import { agentExportsTelemetry } from '../lib/agent-env.js';
 import {
-  applyClaudeSnapshot, fetchClaudeSnapshot, type TranscriptCacheEntry,
+  applyClaudeSnapshot, fetchClaudeSnapshot, processCwd, type TranscriptCacheEntry,
 } from '../lib/claude.js';
+import { resolveProject, type GitLocation } from '../lib/project.js';
 import {
   applyOpencodeStatus, fetchOpencodeStatus, opencodePort,
 } from '../lib/opencode.js';
@@ -31,6 +32,9 @@ export function useAgents(paused = false): AgentsData {
   const store = useRef(new Map<string, AgentSession>());
   const cumulative = useRef(new Map<string, number>());
   const claudeCache = useRef(new Map<number, TranscriptCacheEntry>());
+  // a process's cwd doesn't move, and neither does a cwd's .git
+  const cwdCache = useRef(new Map<number, string | null>());
+  const gitCache = useRef(new Map<string, GitLocation>());
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
@@ -89,6 +93,21 @@ export function useAgents(paused = false): AgentsData {
         }));
         if (stopped || pausedRef.current) return;
         discoverAgents(store.current, procs);
+        // every discovered agent's cwd (lsof / /proc), looked up once per pid
+        await Promise.all(procs.map(async (p) => {
+          const s = store.current.get(`pid:${p.pid}`);
+          if (!s) return;
+          if (!cwdCache.current.has(p.pid)) cwdCache.current.set(p.pid, await processCwd(p.pid));
+          s.cwd = cwdCache.current.get(p.pid) ?? null;
+        }));
+        for (const pid of cwdCache.current.keys()) {
+          if (!store.current.has(`pid:${pid}`)) cwdCache.current.delete(pid);
+        }
+        // repo · branch from the .git files under each cwd (no git process);
+        // HEAD is re-read each scan so a branch switch shows up
+        await Promise.all([...store.current.values()].map(async (s) => {
+          if (s.cwd && s.cwd.startsWith('/')) s.project = await resolveProject(s.cwd, gitCache.current);
+        }));
         // opencode reports its own busy/idle over HTTP — poll it so its
         // rows show real activity, not just "process exists". Auth-gated
         // or unreachable servers fall back to idle-only discovery.
@@ -108,7 +127,7 @@ export function useAgents(paused = false): AgentsData {
         await Promise.all(procs.map(async (p) => {
           if (procKind(p) !== 'claude') return;
           if (!store.current.has(`pid:${p.pid}`)) return; // helper / telemetry row / gone
-          const snap = await fetchClaudeSnapshot(p.pid, claudeCache.current);
+          const snap = await fetchClaudeSnapshot(p.pid, claudeCache.current, Date.now(), store.current.get(`pid:${p.pid}`)?.cwd);
           if (snap && !stopped && !pausedRef.current) {
             applyClaudeSnapshot(store.current, p.pid, snap);
           }

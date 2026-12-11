@@ -53,31 +53,31 @@ async function main() {
   const agents: AgentSession[] = [
     {
       id: 'f3a9c2d1-84be', kind: 'claude', model: 'claude-opus-5-5',
-      state: 'working', tokens: 482_300, cost: 1.84, cwd: process.cwd(),
+      state: 'working', tokens: 482_300, cost: 1.84, cwd: process.cwd(), project: { repo: 'hivemon', branch: 'main' },
       startedAt: now - 42 * 60_000, lastActivityAt: now - 2_000, lastEvent: 'tool_result',
       commits: 2, prs: 1,
     },
     {
       id: '9d07e5b2-1c4a', kind: 'docent', model: 'claude-sonnet-5-5',
-      state: 'idle', tokens: 96_100, cost: 0.62, cwd: process.cwd(),
+      state: 'idle', tokens: 96_100, cost: 0.62, cwd: process.cwd(), project: { repo: 'smartloop', branch: 'docent-support' },
       startedAt: now - 65 * 60_000, lastActivityAt: now - 90_000, lastEvent: 'api_request',
       commits: 0, prs: 0,
     },
     {
       id: '5c1e88a0-7f2d', kind: 'claude', model: 'claude-fable-5-2',
-      state: 'working', tokens: 1_204_800, cost: 0, cwd: process.cwd(),
+      state: 'working', tokens: 1_204_800, cost: 0, cwd: process.cwd(), project: { repo: 'hivemon', branch: 'project-column' },
       startedAt: now - 120 * 60_000, lastActivityAt: now - 1_000, lastEvent: 'tool_result',
       commits: 0, prs: 0,
     },
     {
       id: 'b47d03e9-2a61', kind: 'opencode', model: 'claude-haiku-5-5',
-      state: 'blocked', tokens: 38_900, cost: 0, cwd: process.cwd(),
+      state: 'blocked', tokens: 38_900, cost: 0, cwd: process.cwd(), project: { repo: 'webapp', branch: 'fix-login' },
       startedAt: now - 15 * 60_000, lastActivityAt: now - 30_000, lastEvent: 'permission',
       commits: 0, prs: 0,
     },
     {
       id: 'e0f6a4c3-9b18', kind: 'claude', model: 'claude-sonnet-5-5',
-      state: 'done', tokens: 657_200, cost: 0, cwd: process.cwd(),
+      state: 'done', tokens: 657_200, cost: 0, cwd: process.cwd(), project: { repo: 'hivemon', branch: 'release-0.9' },
       startedAt: now - 300 * 60_000, lastActivityAt: now - 25 * 60_000, lastEvent: 'api_request',
       commits: 0, prs: 0,
     },
